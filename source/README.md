@@ -1,0 +1,115 @@
+# Utility Bill Decoder
+
+Reads K-Electric, LESCO and IESCO electricity bills (scans, screenshots or photos), extracts the billing details as JSON (Level 1), and answers customer questions about the bill in plain English (Level 2). A Streamlit app wraps the same logic that generates the submission CSVs.
+
+## Requirements
+
+- Python 3.14 (tested with Python 3.14.6 on Windows 11; 3.12+ should work)
+- An Anthropic API key (or `ant auth login` credentials)
+- Exact dependency versions are pinned in `requirements.txt`
+
+## Setup
+
+From the `source/` folder:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+Then open `.env` and set `ANTHROPIC_API_KEY`. Every variable the code reads is listed in `.env.example`.
+
+Put the challenge data in `../data` (see `../data/README.md`): bills in `data/test/bills`, templates in `data/test/csv`.
+
+## Run the app
+
+```powershell
+streamlit run app.py
+```
+
+The app opens at http://localhost:8501.
+
+- **Decode a bill**: upload a PNG/JPG (or pick one from the data folder) to see the image, summary amounts, dates, readings, the charges and taxes tables, consumption history chart, and the Level 1 JSON. Ask questions in the chat box or use the quick-question buttons.
+- **Generate CSV results**: choose the bills and templates folders and press **Generate results** to write `level1.csv` and `level2.csv`, with download buttons.
+
+## Generate the CSV files (command line)
+
+```powershell
+python run_batch.py --bills ..\data\test\bills --templates ..\data\test\csv --out ..\output
+```
+
+This fills both templates in their original row order, writes `../output/level1.csv` and `../output/level2.csv`, then validates them (row counts, unchanged columns, no empty cells, valid one-line JSON with every key). Options: `--level1-only`, `--workers N`, `-v`.
+
+Check existing outputs on their own:
+
+```powershell
+python validate_outputs.py --templates ..\data\test\csv --out ..\output
+```
+
+Results are cached in `source/.cache` (keyed by image hash, model and prompt version). Delete that folder, or set `USE_CACHE=false`, to force a fresh run.
+
+## Measure extraction accuracy
+
+Write the correct Level 1 JSON for some training bills into `../data/gold/<bill_id>.json` by reading the bills yourself, then:
+
+```powershell
+python eval_extraction.py --bills ..\data\train\bills --gold ..\data\gold
+```
+
+## Tests
+
+```powershell
+python -m pytest -q
+```
+
+The tests cover parsing rules, calculations, CSV quoting and the batch pipeline with the model stubbed out, so they need no API key.
+
+## How it works
+
+```
+image ─► preprocess ─► Claude (vision, JSON schema) ─► normalize ─► consistency checks
+                                                                         │ problems?
+                                                                         ▼
+                                                     Claude re-reads the flagged fields (verify pass)
+                                                                         │
+                         level1.csv ◄── 18 official keys ◄── extended record (labels, history, extra values)
+                                                                         │
+                                                         facts computed in Python
+                                                                         ▼
+                        level2.csv ◄── Claude answers (+ calculator tool, + image) ◄── questions
+```
+
+1. **Preprocessing** (`preprocess.py`): fixes phone-photo rotation (EXIF), converts colour modes, scales very small or very large images, and rejects unreadable files with a clear message.
+2. **Extraction** (`extract.py`, `prompts/extraction_system.md`, `schema.py`): one vision call with structured output, so the response always matches the JSON schema. The prompt contains all of the guide's extraction and classification rules. The schema asks for more than Level 1 needs (raw line labels, consumption history, printed percentages and rates) because Level 2 questions need them.
+3. **Normalization** (`normalize.py`): parses amounts (`Rs. 19,964` → 19964, `38209CR` → -38209), dates and months, drops zero lines, makes subsidies negative, keeps the highest late-payment amount, and takes the provider from the file name prefix (`KESC_` → `KE`).
+4. **Checks and verify pass** (`validate.py`): readings vs units, line items vs printed totals, current bill + arrears vs payable, date order. Checks only flag; they never change printed values. If any check fails, the model is shown the problems and re-reads the bill once, with instructions not to "fix" the bill's own arithmetic.
+5. **Facts** (`facts.py`): tax share, per-unit costs, late-payment difference, day counts, history average/min/max, change vs last month and same month last year, and a clearly labelled estimate, all computed in Python.
+6. **Answers** (`answer.py`): all of a bill's questions go in one conversation with the extracted data, the facts, and the bill image. The model has a `calculate` tool (a safe arithmetic evaluator, `calculator.py`) for any other maths. Numbers in the answers are checked against the bill data, facts and calculator results; untraceable numbers are logged. Long digit runs (account/CNIC-like numbers) are masked.
+7. **Batch** (`pipeline.py`, `run_batch.py`): bills run in parallel. A bill that can't be read still gets a complete JSON object of nulls and explanatory answers, so no cell is ever empty. A bad API key stops the run immediately.
+
+## AI usage
+
+| Category | Used |
+|---|---|
+| LLM in the solution | Anthropic Claude Opus 5.5 (`claude-opus-5-5`) through the Anthropic Messages API (`anthropic` Python SDK): image input, structured JSON output, tool use (calculator), prompt caching, and server-side refusal fallback (`server-side-fallback-2026-07-01` beta). Model is configurable with `MODEL_NAME`. |
+| OCR libraries | none |
+| Other AI / cloud services | none (no invoice or receipt extraction services) |
+| AI coding tools used to write the code | Claude Code (desktop app) with Claude Opus 5.5. Prompts are in `../trajectory/`. |
+
+## Key design decisions
+
+- **The model reads, code calculates.** Vision extraction is where an LLM adds the most value; arithmetic is done in Python (facts, calculator tool) so numbers are exact and repeatable.
+- **Structured outputs** remove JSON parsing failures; normalizers then enforce the guide's formatting rules deterministically.
+- **Flag, don't fix.** Consistency checks trigger one targeted re-read, but printed values are never recalculated, because the guide scores values as printed.
+- **Null over guessing.** The prompt and normalizers turn anything unreadable or covered into `null`.
+- **Caching** makes re-runs cheap and the CSVs reproducible.
+
+## Known limitations
+
+- Extraction quality depends on image quality; heavily blurred or cropped bills may produce nulls.
+- The provider layout hints in the extraction prompt are general and should be refined after studying the training bills.
+- The numbers check on answers logs untraceable numbers but does not regenerate the answer.
+- Only the Anthropic provider is implemented (`MODEL_PROVIDER=anthropic`).
+- Refusal fallback uses the API's `"default"` setting; on models without fallback support the request simply runs on the chosen model. Set `ENABLE_REFUSAL_FALLBACK=false` to send plain (non-beta) requests.

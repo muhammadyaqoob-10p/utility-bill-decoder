@@ -1,0 +1,14 @@
+# secrets
+.env
+source/.env
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+# runtime cache of model results
+source/.cache/
+# local scratch
+*.log
