@@ -21,9 +21,15 @@ from validate_outputs import validate
 def main(argv: list[str] | None = None) -> int:
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--bills", type=Path, default=here.parent / "data" / "test" / "bills", help="folder of bill images")
-    parser.add_argument("--templates", type=Path, default=here.parent / "data" / "test" / "csv",
-                        help="folder with level1.csv and level2.csv templates")
+    parser.add_argument(
+        "--bills", type=Path, default=here.parent / "data" / "test" / "bills", help="folder of bill images"
+    )
+    parser.add_argument(
+        "--templates",
+        type=Path,
+        default=here.parent / "data" / "test" / "csv",
+        help="folder with level1.csv and level2.csv templates",
+    )
     parser.add_argument("--out", type=Path, default=here.parent / "output", help="where to write the filled CSVs")
     parser.add_argument("--workers", type=int, default=settings.batch_workers, help="bills processed in parallel")
     parser.add_argument("--level1-only", action="store_true", help="skip the Level 2 questions")
@@ -45,7 +51,9 @@ def main(argv: list[str] | None = None) -> int:
         status = "FAILED: " + res.error if res.error else "ok"
         notes = ""
         if res.extraction and res.extraction.issues:
-            notes = f" ({len(res.extraction.issues)} check warning(s): " + "; ".join(map(str, res.extraction.issues)) + ")"
+            notes = (
+                f" ({len(res.extraction.issues)} check warning(s): " + "; ".join(map(str, res.extraction.issues)) + ")"
+            )
         cached = " [cached]" if res.extraction and res.extraction.from_cache else ""
         print(f"[{done}/{total}] {res.bill_id}: {status}{cached}{notes}", flush=True)
 

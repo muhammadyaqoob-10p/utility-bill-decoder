@@ -59,7 +59,7 @@ Tax types:
 - KE (K-Electric): charges and "Govt. charges"/taxes are in separate blocks; tax lines usually include Sales Tax, Electricity Duty and "MUCT (KMC)". KE often prints a percentage split of energy vs taxes and a 12-month history.
 - LESCO / IESCO (WAPDA DISCO format): the bill has "Charges" (cost of electricity, FC surcharge, QTA, meter rent, ...) and "Govt Charges" (electricity duty, TV fee, GST, income tax, extra/further tax, ...) blocks, a "Bill History" table of past months, and "Payable within due date" / "Payable after due date" amounts.
 
-## Example (KE training bill KESC_0008, partial)
+## Example (from a DIFFERENT bill, KE training bill KESC_0008, partial: never copy these values)
 
 The tax lines on this bill are Sales Tax 520.21, Electricity Duty 29.41 and MUCT (KMC) 20.00, so taxes = [{"type":"gst","label":"Sales Tax","amount":520.21},{"type":"electricity_duty","label":"Electricity Duty","amount":29.41},{"type":"municipal_tax","label":"MUCT (KMC)","amount":20}] and total_taxes = 569.62. The current bill is 3430.24, provider "KE", tariff "A1-R", sanctioned_load_kw 3.
 

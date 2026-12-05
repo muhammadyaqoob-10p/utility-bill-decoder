@@ -16,7 +16,7 @@ from typing import Any
 from . import cache, llm, prompts
 from .calculator import TOOL_DEFINITION, CalcError, calculate
 from .config import settings
-from .errors import ModelError
+from .errors import ConfigError, ModelError
 from .preprocess import PreparedImage
 
 log = logging.getLogger(__name__)
@@ -97,7 +97,10 @@ def _unverified(answer: str, known: set[float], question: str) -> list[str]:
             continue  # small counts, days, years parts, list ordinals
         if 1990 <= n <= 2100:
             continue  # years
-        if any(abs(n - k) <= max(0.01, abs(k) * 0.001) or abs(n - round(k, 1)) < 0.051 or abs(n - round(k)) < 0.51 for k in allowed):
+        if any(
+            abs(n - k) <= max(0.01, abs(k) * 0.001) or abs(n - round(k, 1)) < 0.051 or abs(n - round(k)) < 0.51
+            for k in allowed
+        ):
             continue
         bad.append(f"{n:g}")
     return bad
@@ -108,14 +111,45 @@ def answer_questions(
     facts: dict[str, Any],
     questions: list[tuple[str, str]],
     image: PreparedImage | None = None,
+    _splits_left: int = 2,
 ) -> list[Answer]:
-    """Answer [(question_id, question), ...] for one bill in a single model conversation."""
+    """Answer [(question_id, question), ...] for one bill, all in one model conversation.
+
+    If that fails (for example a reasoning model runs out of output tokens on twelve
+    questions at once), the questions are split in half and answered in smaller groups.
+    """
     if not questions:
         return []
+    try:
+        return _answer_group(data, facts, questions, image)
+    except ConfigError:
+        raise
+    except ModelError as exc:
+        if _splits_left <= 0 or len(questions) < 2:
+            raise
+        log.warning("Answering %d questions together failed (%s); splitting them", len(questions), exc)
+        half = len(questions) // 2
+        return [
+            *answer_questions(data, facts, questions[:half], image, _splits_left - 1),
+            *answer_questions(data, facts, questions[half:], image, _splits_left - 1),
+        ]
+
+
+def _answer_group(
+    data: dict[str, Any],
+    facts: dict[str, Any],
+    questions: list[tuple[str, str]],
+    image: PreparedImage | None,
+) -> list[Answer]:
     use_image = image is not None and settings.answer_with_image
     key = cache.cache_key(
-        json.dumps(data, sort_keys=True), json.dumps(questions), settings.model_name, settings.answer_effort,
-        str(use_image), image.sha256 if use_image else "", prompts.version("answer_system"),
+        json.dumps(data, sort_keys=True),
+        json.dumps(questions),
+        settings.model_name,
+        settings.answer_effort,
+        str(use_image),
+        image.sha256 if use_image else "",
+        prompts.version("answer_system"),
     )
     cached = cache.get("answers", key)
     if cached is not None:
@@ -137,7 +171,8 @@ def answer_questions(
             system=prompts.load("answer_system"),
             messages=messages,
             effort=settings.answer_effort,
-            tools=[TOOL_DEFINITION],
+            # Small local models rarely use tools well; they get the pre-computed facts only.
+            tools=[TOOL_DEFINITION] if settings.model_provider == "anthropic" else None,
             output_schema=_ANSWERS_SCHEMA,
         )
         if message.stop_reason != "tool_use":
@@ -160,7 +195,19 @@ def answer_questions(
     else:
         raise ModelError("The model kept calling the calculator without finishing its answer.")
 
-    parsed = llm.json_of(message)
+    try:
+        parsed = llm.json_of(message)
+    except ModelError:
+        # Some models (notably local ones) answer in prose after using tools. Ask once for the JSON.
+        messages.append({"role": "assistant", "content": message.content})
+        messages.append({"role": "user", "content": "Now return only the JSON object with your answers."})
+        message = llm.call(
+            system=prompts.load("answer_system"),
+            messages=messages,
+            effort=settings.answer_effort,
+            output_schema=_ANSWERS_SCHEMA,
+        )
+        parsed = llm.json_of(message)
     by_id = {a["question_id"].strip("[] "): a["answer"].strip() for a in parsed.get("answers", [])}
     answers: list[Answer] = []
     for qid, question in questions:

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .answer import Answer, answer_questions
 from .config import settings
@@ -40,9 +41,7 @@ class BillResult:
         return self.extraction.level1
 
 
-def process_bill(
-    bills_dir: str | Path, bill_id: str, questions: list[tuple[str, str]] | None = None
-) -> BillResult:
+def process_bill(bills_dir: str | Path, bill_id: str, questions: list[tuple[str, str]] | None = None) -> BillResult:
     result = BillResult(bill_id)
     path = find_bill_image(bills_dir, bill_id)
     if path is None:

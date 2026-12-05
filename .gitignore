@@ -12,3 +12,6 @@ venv/
 source/.cache/
 # local scratch
 *.log
+# challenge bill images: personal data (some unmasked meter numbers); download them from the challenge site
+data/train/bills/
+data/test/bills/

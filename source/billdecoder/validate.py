@@ -30,9 +30,7 @@ def check_bill(data: dict[str, Any]) -> list[Issue]:
         diff = cur - prev
         # A meter multiplier (e.g. x2) or a meter change makes this legitimately differ.
         if diff >= 0 and not _close(diff, units) and not (diff and units % diff == 0):
-            issues.append(
-                Issue("units_consumed", f"current - previous reading = {diff}, but units read as {units}")
-            )
+            issues.append(Issue("units_consumed", f"current - previous reading = {diff}, but units read as {units}"))
         if diff < 0:
             issues.append(Issue("current_reading", f"current reading {cur} is below previous reading {prev}"))
 
@@ -40,7 +38,9 @@ def check_bill(data: dict[str, Any]) -> list[Issue]:
     total_charges = data.get("total_charges")
     if charges and total_charges is not None:
         s = sum(c["amount"] for c in charges)
-        if not _close(s, total_charges):
+        fpa_lines = sum(c["amount"] for c in charges if c.get("type") == "fpa")
+        # Some bills print the fuel adjustment beside, not inside, the charges total (e.g. IESCO "Total FPA").
+        if not _close(s, total_charges) and not (fpa_lines and _close(s - fpa_lines, total_charges)):
             issues.append(Issue("charges", f"charge lines add up to {s:g}, printed total is {total_charges:g}"))
 
     taxes = data.get("taxes") or []
@@ -53,13 +53,38 @@ def check_bill(data: dict[str, Any]) -> list[Issue]:
     current, arrears, within = data.get("current_bill"), data.get("arrears"), data.get("payable_within_due_date")
     if current is not None and within is not None:
         expected = current + (arrears or 0)
-        if not _close(expected, within):
+        # Some bills (e.g. IESCO "Total FPA") add the fuel adjustment on top of the current bill.
+        fpa = sum(c["amount"] for c in data.get("charges") or [] if c.get("type") == "fpa")
+        if not _close(expected, within) and not (fpa and _close(expected + fpa, within)):
             issues.append(
                 Issue(
                     "payable_within_due_date",
                     f"current bill {current:g} + arrears {arrears or 0:g} = {expected:g}, payable read as {within:g}",
                 )
             )
+
+    # The bill's own subtotals add up exactly to the current bill on every layout seen, so a
+    # difference of a few paisa or more usually means a misread digit.
+    if current is not None and total_charges is not None and total_taxes is not None:
+        if abs(total_charges + total_taxes - current) > 0.05 and _close(total_charges + total_taxes, current):
+            issues.append(
+                Issue(
+                    "current_bill",
+                    f"charges {total_charges:g} + taxes {total_taxes:g} = {total_charges + total_taxes:.2f}, "
+                    f"current bill read as {current:.2f} (a digit may be misread)",
+                )
+            )
+
+    # Every KE, LESCO and IESCO layout seen prints about 12 months of usage history.
+    history = [h for h in data.get("consumption_history") or [] if h.get("units") is not None]
+    if data.get("provider") in ("KE", "LESCO", "IESCO") and len(history) < 6:
+        issues.append(
+            Issue(
+                "consumption_history",
+                f"only {len(history)} month(s) of usage read; the bill prints a 12-13 month usage history "
+                "(on KE bills it is a bar chart with the units written on each bar)",
+            )
+        )
 
     after = data.get("payable_after_due_date")
     if within is not None and after is not None and after < within:

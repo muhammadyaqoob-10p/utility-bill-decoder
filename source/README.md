@@ -5,7 +5,7 @@ Reads K-Electric, LESCO and IESCO electricity bills (scans, screenshots or photo
 ## Requirements
 
 - Python 3.14 (tested with Python 3.14.6 on Windows 11; 3.12+ should work)
-- An Anthropic API key (or `ant auth login` credentials)
+- One of: an Anthropic API key (or `ant auth login` credentials); an [OpenRouter](https://openrouter.ai) key (free `:free` models work for testing); or [Ollama](https://ollama.com) with a local vision model for free, offline use
 - Exact dependency versions are pinned in `requirements.txt`
 
 ## Setup
@@ -21,6 +21,28 @@ copy .env.example .env
 
 Then open `.env` and set `ANTHROPIC_API_KEY`. Every variable the code reads is listed in `.env.example`.
 
+### Testing with a free OpenRouter model
+
+Set these in `.env`:
+
+```
+MODEL_PROVIDER=openrouter
+MODEL_NAME=nvidia/nemotron-3.5-super-vl:free
+OPENROUTER_API_KEY=...
+```
+
+Free OpenRouter keys allow about 50 requests a day to `:free` models (a full run of 10 test bills needs roughly 30-40), and free models are sometimes busy; the app waits and retries on rate limits. Any other OpenRouter vision model can be used through `MODEL_NAME`.
+
+### Using a local model instead (Ollama)
+
+No API key needed, but it's slower (minutes per bill on CPU) and less accurate than Claude:
+
+```powershell
+ollama pull qwen3-vl:8b-instruct
+```
+
+Then in `.env` set `MODEL_PROVIDER=ollama` and `MODEL_NAME=qwen3-vl:8b-instruct`. The submitted CSVs should be generated with the Anthropic provider.
+
 Put the challenge data in `../data` (see `../data/README.md`): bills in `data/test/bills`, templates in `data/test/csv`.
 
 ## Run the app
@@ -31,7 +53,8 @@ streamlit run app.py
 
 The app opens at http://localhost:8501.
 
-- **Decode a bill**: upload a PNG/JPG (or pick one from the data folder) to see the image, summary amounts, dates, readings, the charges and taxes tables, consumption history chart, and the Level 1 JSON. Ask questions in the chat box or use the quick-question buttons.
+- **Decode a bill**: upload a PNG/JPG (or pick one from the data folder) to see the image, summary amounts, dates, readings, the charges and taxes tables with a plain-language explanation of every line (switch between English and Urdu in the sidebar), the consumption history chart, and the Level 1 JSON. Ask questions in the chat box or use the quick-question buttons.
+- **Compare two bills**: pick two bills from the data folder to see units, charges, taxes, payable amounts, cost per unit and tax share side by side, with the differences.
 - **Generate CSV results**: choose the bills and templates folders and press **Generate results** to write `level1.csv` and `level2.csv`, with download buttons.
 
 ## Generate the CSV files (command line)
@@ -52,7 +75,7 @@ Results are cached in `source/.cache` (keyed by image hash, model and prompt ver
 
 ## Measure extraction accuracy
 
-Write the correct Level 1 JSON for some training bills into `../data/gold/<bill_id>.json` by reading the bills yourself, then:
+`../data/gold/` holds hand-read Level 1 values for the five training bills (only fields that can be read with certainty; used only for scoring, never copied into the CSVs). Run:
 
 ```powershell
 python eval_extraction.py --bills ..\data\train\bills --gold ..\data\gold
@@ -64,7 +87,15 @@ python eval_extraction.py --bills ..\data\train\bills --gold ..\data\gold
 python -m pytest -q
 ```
 
-The tests cover parsing rules, calculations, CSV quoting and the batch pipeline with the model stubbed out, so they need no API key.
+The tests cover parsing rules, calculations, CSV quoting, the batch pipeline, the re-read fallback, the OpenRouter message conversion and the line explanations, with the model stubbed out, so they need no API key.
+
+Lint and formatting use [ruff](https://docs.astral.sh/ruff/) (config in `ruff.toml`):
+
+```powershell
+pip install ruff==0.17.6
+ruff check .
+ruff format --check .
+```
 
 ## How it works
 
@@ -83,8 +114,8 @@ image ─► preprocess ─► Claude (vision, JSON schema) ─► normalize ─
 
 1. **Preprocessing** (`preprocess.py`): fixes phone-photo rotation (EXIF), converts colour modes, scales very small or very large images, and rejects unreadable files with a clear message.
 2. **Extraction** (`extract.py`, `prompts/extraction_system.md`, `schema.py`): one vision call with structured output, so the response always matches the JSON schema. The prompt contains all of the guide's extraction and classification rules. The schema asks for more than Level 1 needs (raw line labels, consumption history, printed percentages and rates) because Level 2 questions need them.
-3. **Normalization** (`normalize.py`): parses amounts (`Rs. 19,964` → 19964, `38209CR` → -38209), dates and months, drops zero lines, makes subsidies negative, keeps the highest late-payment amount, and takes the provider from the file name prefix (`KESC_` → `KE`).
-4. **Checks and verify pass** (`validate.py`): readings vs units, line items vs printed totals, current bill + arrears vs payable, date order. Checks only flag; they never change printed values. If any check fails, the model is shown the problems and re-reads the bill once, with instructions not to "fix" the bill's own arithmetic.
+3. **Normalization** (`normalize.py`): parses amounts (`Rs. 19,964` → 19964, `38209CR` → -38209), dates and months, drops zero lines, makes subsidies negative, keeps the highest late-payment amount, and takes the provider from the file name prefix (`KESC_` → `KE`). A few layout rules then restore figures the model is known to miss, each of which is printed on the bill in a fixed way: a section subtotal returned as an extra line is dropped; on LESCO/IESCO bills a blank charges total becomes the printed "Net Electricity Charges" (charge lines after subsidy, with "Total FPA" printed beside it) and a blank arrears becomes 0 when the payable equals the current bill (+ FPA); KE payable amounts are whole rupees (17,296.50 is printed as 17,297).
+4. **Checks and verify pass** (`validate.py`): readings vs units, line items vs printed totals, charges + taxes vs current bill (exact, to catch a misread digit), current bill + arrears (+ FPA) vs payable, a missing usage history, date order. Checks only flag; they never change printed values. If any check fails, the model is shown the problems and re-reads the bill once, with instructions not to "fix" the bill's own arithmetic. The re-read is kept only if it lines up at least as well as the first read; if the re-read fails, the first read is kept with its warnings.
 5. **Facts** (`facts.py`): tax share, per-unit costs, late-payment difference, day counts, history average/min/max, change vs last month and same month last year, and a clearly labelled estimate, all computed in Python.
 6. **Answers** (`answer.py`): all of a bill's questions go in one conversation with the extracted data, the facts, and the bill image. The model has a `calculate` tool (a safe arithmetic evaluator, `calculator.py`) for any other maths. Numbers in the answers are checked against the bill data, facts and calculator results; untraceable numbers are logged. Long digit runs (account/CNIC-like numbers) are masked.
 7. **Batch** (`pipeline.py`, `run_batch.py`): bills run in parallel. A bill that can't be read still gets a complete JSON object of nulls and explanatory answers, so no cell is ever empty. A bad API key stops the run immediately.
@@ -93,7 +124,7 @@ image ─► preprocess ─► Claude (vision, JSON schema) ─► normalize ─
 
 | Category | Used |
 |---|---|
-| LLM in the solution | Anthropic Claude Opus 5.5 (`claude-opus-5-5`) through the Anthropic Messages API (`anthropic` Python SDK): image input, structured JSON output, tool use (calculator), prompt caching, and server-side refusal fallback (`server-side-fallback-2026-07-01` beta). Model is configurable with `MODEL_NAME`. |
+| LLM in the solution | Default: Anthropic Claude Opus 5.5 (`claude-opus-5-5`) through the Anthropic Messages API (`anthropic` Python SDK): image input, structured JSON output, tool use (calculator), prompt caching, and server-side refusal fallback (`server-side-fallback-2026-07-01` beta). Model is configurable with `MODEL_NAME`. Optional for testing: free vision models on OpenRouter (default `nvidia/nemotron-3.5-super-vl:free`) through its OpenAI-compatible Chat Completions API, selected with `MODEL_PROVIDER=openrouter`; or Qwen3-VL 8B (`qwen3-vl:8b-instruct`) served locally by Ollama, selected with `MODEL_PROVIDER=ollama`. |
 | OCR libraries | none |
 | Other AI / cloud services | none (no invoice or receipt extraction services) |
 | AI coding tools used to write the code | Claude Code (desktop app) with Claude Opus 5.5. Prompts are in `../trajectory/`. |
@@ -111,5 +142,6 @@ image ─► preprocess ─► Claude (vision, JSON schema) ─► normalize ─
 - Extraction quality depends on image quality; heavily blurred or cropped bills may produce nulls.
 - The provider layout hints in the extraction prompt are general and should be refined after studying the training bills.
 - The numbers check on answers logs untraceable numbers but does not regenerate the answer.
-- Only the Anthropic provider is implemented (`MODEL_PROVIDER=anthropic`).
+- The OpenRouter path asks for the JSON schema in the prompt (free models rarely support structured outputs) and has no calculator tool, so its answers rely on the pre-calculated facts.
+- The Ollama path has no structured-output guarantee when tools are offered, so answers fall back to a second JSON-only request; local models are also much less accurate at reading small print.
 - Refusal fallback uses the API's `"default"` setting; on models without fallback support the request simply runs on the chosen model. Set `ENABLE_REFUSAL_FALLBACK=false` to send plain (non-beta) requests.

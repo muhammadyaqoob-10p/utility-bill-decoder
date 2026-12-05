@@ -52,7 +52,11 @@ class CalcError(ValueError):
 def _eval(node: ast.AST) -> Any:
     if isinstance(node, ast.Expression):
         return _eval(node.body)
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, str)) and not isinstance(node.value, bool):
+    if (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float, str))
+        and not isinstance(node.value, bool)
+    ):
         return node.value
     if isinstance(node, (ast.List, ast.Tuple)):
         return [_eval(e) for e in node.elts]

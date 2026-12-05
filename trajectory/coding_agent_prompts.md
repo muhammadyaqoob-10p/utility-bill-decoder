@@ -10,4 +10,27 @@ Tool: Claude Code (desktop app), model Claude Opus 5.5.
 2. **Prompt:** "Yes, scaffold it"
    **Result:** Project skeleton: `source/billdecoder` package (config, image preprocessing, extraction schema and prompts, normalizers, consistency checks, verify pass, facts, calculator tool, answering, CSV I/O, pipeline), `run_batch.py`, `validate_outputs.py`, `eval_extraction.py`, Streamlit `app.py`, unit tests, README, `.env.example`.
 
+3. **Prompt:** "Commit the working tree changes with a sensible message." / "give me repo url" / "from which account you push repo ?" / "i login in chrom check it" / "yes create and push it"
+   **Result:** First commit; public GitHub repo `utility-bill-decoder` created from the signed-in account and `master` pushed.
+
+4. **Prompt:** "run this app" / "Done, test a bill" / "Added them now" / "Upload in the app"
+   **Result:** Streamlit app started; found no API key or data yet; fixed a crash when no credentials exist and a tab-rendering bug (`st.stop()` hid the batch tab).
+
+## 2026-12-05 (Saturday)
+
+5. **Prompt:** "for now use ollama api i will add key later" / "it will work for image qwen3-vl:8b?"
+   **Result:** Added an Ollama provider (local vision model) alongside Anthropic, with clear errors for a missing model or server, and tightened the answer prompt after the local model copied example numbers.
+
+6. **Prompt:** "downloaded test bills" / "show me model progress"
+   **Result:** First real bill run timed out. Diagnosis: the `qwen3-vl:8b` tag is a thinking build that ignores `think=false` and never produces an answer. Switched the default to `qwen3-vl:8b-instruct`, added a clear error for thinking-only replies, stopped retrying after timeouts, capped output length.
+
+7. **Prompt:** "search on web any company giveing free API token for free just testing" / "can you check this api ki" (OpenRouter key) / "Yes, add it"
+   **Result:** Compared free vision-model APIs; verified the OpenRouter key (free tier, 50 requests/day); added an `openrouter` provider (OpenAI-compatible chat API, rate-limit retries); end-to-end test on training bill LESCO_0006 gave 18/18 correct fields and 12/12 correct answers.
+
+8. **Prompt:** "genrate csv for all bills" / "as per our plan our development is complete and we are on which level?" / "do optional and tell me is it ready for submittion or not?"
+   **Result:** Batch run on the 10 test bills; fixed a bug where a failed re-read discarded a good first read; added ruff lint/format config, plain-language line-item explanations with an Urdu toggle, a "Compare two bills" tab, hand-labelled gold files for the training bills and an accuracy run, CSV validation and a readiness review.
+
+9. **Prompt:** "training of agents is completed or not?" / "check accuracy on all bills and tell me on code level is it ready for submission?" / "did you check accuracy for all bills?" / "let me inform when all done"
+   **Result:** Explained that nothing is trained (prompted vision model + code; training bills are for evaluation). Compared every extracted test bill with its image by hand (94.4% of fields right before fixes); added layout repair rules (subtotal line, LESCO/IESCO net charges and arrears, KE whole-rupee payables), an exact charges + taxes = current bill check and a missing-history check that trigger a re-read; rebuilt level1.csv from cache (98.8% of fields right on the 9 bills read). Kept bill images out of git. The free OpenRouter quota (50/day) ran out before LESCO_0008 and some answers.
+
 <!-- Add each further prompt below, in order. -->

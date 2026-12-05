@@ -1,6 +1,6 @@
 """Check output CSVs against the templates and the submission rules (guide 8.2).
 
-    python validate_outputs.py --templates ../data/test/csv --out ../output
+python validate_outputs.py --templates ../data/test/csv --out ../output
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def validate(templates: Path, out: Path, check_level2: bool = True) -> list[str]
             problems.append(f"{name}: columns {o_fields} differ from template {t_fields}")
         if len(t_rows) != len(o_rows):
             problems.append(f"{name}: {len(o_rows)} rows, template has {len(t_rows)}")
-        for i, (t, o) in enumerate(zip(t_rows, o_rows), start=1):
+        for i, (t, o) in enumerate(zip(t_rows, o_rows, strict=False), start=1):
             for col in t_fields:
                 if col != value_col and t.get(col) != o.get(col):
                     problems.append(f"{name} row {i}: column '{col}' changed from {t.get(col)!r} to {o.get(col)!r}")

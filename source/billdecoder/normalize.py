@@ -5,6 +5,7 @@ These functions never invent values: anything that can't be parsed becomes None.
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import date, datetime
 from typing import Any
@@ -227,6 +228,57 @@ def normalize_extraction(raw: dict[str, Any], bill_id: str | None = None) -> dic
         if isinstance(v, dict) and v.get("label")
     ]
     data["reading_notes"] = str(raw.get("reading_notes") or "").strip()
+    return repair(data)
+
+
+def _near(a: float, b: float, tolerance: float = 0.011) -> bool:
+    return abs(a - b) <= tolerance
+
+
+def _drop_subtotal_line(items: list[dict[str, Any]], printed_total: float | None) -> list[dict[str, Any]]:
+    """Remove a line that is really the section subtotal (its amount equals the sum of the other lines)."""
+    if len(items) < 3:
+        return items
+    for i, item in enumerate(items):
+        others = sum(o["amount"] for j, o in enumerate(items) if j != i)
+        matches_total = printed_total is None or _near(item["amount"], printed_total, 0.05)
+        if _near(item["amount"], others, 0.05) and matches_total:
+            return items[:i] + items[i + 1 :]
+    return items
+
+
+def repair(data: dict[str, Any]) -> dict[str, Any]:
+    """Fix known, layout-specific reading mistakes without inventing values.
+
+    Every rule here restores a figure that is printed on the bill in a fixed way:
+    - A section subtotal ("Electricity Charges", "Taxes and Duties") returned as an extra line is dropped.
+    - LESCO/IESCO bills print "Net Electricity Charges" (= the charge lines after subsidy, with
+      "Total FPA" shown beside it), which is the charges subtotal when the model left it blank.
+    - LESCO/IESCO bills always print an Arrears figure; when it was left blank and the payable
+      amount equals the current bill (+ FPA), the printed arrears is 0.
+    - KE prints the payable amounts in whole rupees (17,296.50 is printed as 17,297).
+    """
+    data = dict(data)
+    data["charges"] = _drop_subtotal_line(list(data.get("charges") or []), data.get("total_charges"))
+    data["taxes"] = _drop_subtotal_line(list(data.get("taxes") or []), data.get("total_taxes"))
+
+    provider = data.get("provider")
+    charges = data["charges"]
+    if provider in ("LESCO", "IESCO") and charges:
+        fpa = sum(c["amount"] for c in charges if c["type"] == "fpa")
+        if data.get("total_charges") is None:
+            net = round(sum(c["amount"] for c in charges if c["type"] != "fpa"), 2)
+            data["total_charges"] = int(net) if float(net).is_integer() else net
+        current, within = data.get("current_bill"), data.get("payable_within_due_date")
+        if data.get("arrears") is None and current is not None and within is not None:
+            if _near(current + fpa, within, 1.0) or _near(current, within, 1.0):
+                data["arrears"] = 0
+
+    if provider == "KE":
+        for key in ("payable_within_due_date", "payable_after_due_date"):
+            value = data.get(key)
+            if isinstance(value, float) and not value.is_integer():
+                data[key] = int(math.floor(value + 0.5))  # KE rounds half up to whole rupees
     return data
 
 

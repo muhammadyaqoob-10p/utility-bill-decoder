@@ -10,11 +10,11 @@ from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .config import settings
 from .errors import ImageError
 
 SUPPORTED_SUFFIXES = (".png", ".jpg", ".jpeg")
-MAX_LONG_EDGE = 2400  # keeps small print legible without oversized requests
-MIN_LONG_EDGE = 1200  # upscale tiny screenshots so digits stay readable
+MIN_LONG_EDGE = 1000  # upscale tiny screenshots so digits stay readable
 MAX_BYTES = 4_500_000  # stay under the API's 5 MB per-image limit
 
 
@@ -51,8 +51,9 @@ def prepare_image(raw: bytes) -> PreparedImage:
     if min(w, h) < 200:
         raise ImageError(f"The image is too small to read ({w}x{h} pixels).")
     long_edge = max(w, h)
-    if long_edge > MAX_LONG_EDGE:
-        scale = MAX_LONG_EDGE / long_edge
+    max_edge = settings.image_max_edge  # keeps small print legible without oversized requests
+    if long_edge > max_edge:
+        scale = max_edge / long_edge
         img = img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
     elif long_edge < MIN_LONG_EDGE:
         scale = MIN_LONG_EDGE / long_edge

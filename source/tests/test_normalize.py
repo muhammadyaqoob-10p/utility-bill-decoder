@@ -78,3 +78,41 @@ def test_normalize_extraction_rules():
     assert list(level1) == list(LEVEL1_KEYS)
     assert level1["charges"][0] == {"type": "energy", "amount": 2860.62}
     assert level1["arrears"] is None
+
+
+def test_repair_known_layout_mistakes():
+    from billdecoder.normalize import repair
+
+    ke = repair(
+        {
+            "provider": "KE",
+            "charges": [
+                {"type": "fixed", "label": "", "amount": 1000},
+                {"type": "energy", "label": "", "amount": 500},
+                {"type": "other", "label": "Electricity Charges", "amount": 1500},
+            ],
+            "total_charges": 1500,
+            "taxes": [],
+            "payable_within_due_date": 17296.5,
+        }
+    )
+    assert [c["amount"] for c in ke["charges"]] == [1000, 500]
+    assert ke["payable_within_due_date"] == 17297
+
+    wapda = repair(
+        {
+            "provider": "IESCO",
+            "charges": [
+                {"type": "energy", "label": "", "amount": 7711},
+                {"type": "subsidy", "label": "", "amount": -1002},
+                {"type": "fpa", "label": "", "amount": 599},
+            ],
+            "total_charges": None,
+            "taxes": [],
+            "current_bill": 8004,
+            "arrears": None,
+            "payable_within_due_date": 8603,
+        }
+    )
+    assert wapda["total_charges"] == 6709
+    assert wapda["arrears"] == 0

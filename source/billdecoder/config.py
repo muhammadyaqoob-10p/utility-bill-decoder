@@ -51,6 +51,11 @@ class Settings:
     cache_dir: Path
     batch_workers: int
     request_timeout: int
+    ollama_host: str
+    ollama_num_ctx: int
+    openrouter_api_key: str | None
+    openrouter_base_url: str
+    image_max_edge: int
 
 
 def load_settings() -> Settings:
@@ -60,9 +65,17 @@ def load_settings() -> Settings:
     cache_dir = Path(os.getenv("CACHE_DIR", ".cache"))
     if not cache_dir.is_absolute():
         cache_dir = SOURCE_DIR / cache_dir
+    provider = os.getenv("MODEL_PROVIDER", "anthropic").strip().lower()
+    default_model = {
+        "ollama": "qwen3-vl:8b-instruct",
+        "openrouter": "nvidia/nemotron-3.5-super-vl:free",
+    }.get(provider, "claude-opus-5-5")
+    openrouter_key = (os.getenv("OPENROUTER_API_KEY") or "").strip() or None
+    if openrouter_key == "your-openrouter-key-here":
+        openrouter_key = None
     return Settings(
-        model_provider=os.getenv("MODEL_PROVIDER", "anthropic").strip().lower(),
-        model_name=os.getenv("MODEL_NAME", "claude-opus-5-5").strip(),
+        model_provider=provider,
+        model_name=(os.getenv("MODEL_NAME") or default_model).strip(),
         api_key=api_key,
         extraction_effort=_effort("EXTRACTION_EFFORT", "high"),
         answer_effort=_effort("ANSWER_EFFORT", "medium"),
@@ -71,8 +84,14 @@ def load_settings() -> Settings:
         enable_refusal_fallback=_bool("ENABLE_REFUSAL_FALLBACK", True),
         use_cache=_bool("USE_CACHE", True),
         cache_dir=cache_dir,
-        batch_workers=max(1, _int("BATCH_WORKERS", 3)),
-        request_timeout=max(30, _int("REQUEST_TIMEOUT", 300)),
+        # Local CPU and free shared pools can't take parallel requests well.
+        batch_workers=max(1, _int("BATCH_WORKERS", 3 if provider == "anthropic" else 1)),
+        request_timeout=max(30, _int("REQUEST_TIMEOUT", {"ollama": 1800, "openrouter": 600}.get(provider, 300))),
+        ollama_host=os.getenv("OLLAMA_HOST", "http://localhost:11434").strip(),
+        ollama_num_ctx=max(2048, _int("OLLAMA_NUM_CTX", 16384)),
+        openrouter_api_key=openrouter_key,
+        openrouter_base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip(),
+        image_max_edge=max(800, _int("IMAGE_MAX_EDGE", 2400 if provider == "anthropic" else 1600)),
     )
 
 

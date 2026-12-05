@@ -111,7 +111,10 @@ EXTRACTION_SCHEMA: dict[str, Any] = {
         },
         "consumption_history": {
             "type": "array",
-            "description": "Monthly history table printed on the bill, oldest first; exclude the current month unless printed in the table",
+            "description": (
+                "Monthly history table printed on the bill, oldest first; "
+                "exclude the current month unless printed in the table"
+            ),
             "items": {
                 "type": "object",
                 "properties": {
@@ -126,7 +129,10 @@ EXTRACTION_SCHEMA: dict[str, Any] = {
         },
         "other_printed_values": {
             "type": "array",
-            "description": "Other useful non-identifying values, e.g. percentage splits, per-unit rates, meter multiplier, billing days, peak/off-peak units",
+            "description": (
+                "Other useful non-identifying values, e.g. percentage splits, per-unit rates, "
+                "meter multiplier, billing days, peak/off-peak units"
+            ),
             "items": {
                 "type": "object",
                 "properties": {"label": {"type": "string"}, "value": {"type": "string"}},

@@ -69,7 +69,12 @@ def compute_facts(data: dict[str, Any]) -> dict[str, Any]:
     facts["amount_by_line_type"] = by_type
     if current:
         facts["line_items_share_of_current_bill_pct"] = [
-            {"label": i["label"] or i["type"], "type": i["type"], "amount": i["amount"], "pct": _pct(i["amount"], current)}
+            {
+                "label": i["label"] or i["type"],
+                "type": i["type"],
+                "amount": i["amount"],
+                "pct": _pct(i["amount"], current),
+            }
             for i in charges + taxes
         ]
     facts["subsidy_total"] = _r(sum(c["amount"] for c in charges if c["type"] == "subsidy")) if charges else None
