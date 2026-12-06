@@ -56,4 +56,7 @@ Tool: Claude Code (desktop app), model Claude Opus 5.5.
 16. **Prompt:** (shared an ElevenLabs-voiced version of the demo) "i have updated video voice hover now i want to use claude motion and create starting and ending animation which i can add this video" / "join and then we will commit"
     **Result:** A motion-director subagent built a 5.6 s intro and a 6.4 s outro in the app's style (HTML/CSS animation rendered frame by frame with Playwright, encoded with ffmpeg to match the video: 1440x1080, 30 fps, silent stereo AAC). Checked their frames and stream specs, joined intro + the ElevenLabs video + outro into `demo/demo.mp4` (2:36) and checked the joins and voice levels. README AI-usage table now discloses ElevenLabs for the demo voice-over.
 
+17. **Prompt:** "also remove elevenlab watermark"
+    **Result:** Measured the corner mark (inside the black letterbox bar) and the end logo card (from 140 s); covered the mark with a black box, cut the video at 140 s (voice ends ~128 s, audio padded to keep the outro in sync) and re-joined intro + video + outro: `demo/demo.mp4`, 2:32. Verified the corner stays black throughout and the voice is intact. The README keeps the ElevenLabs credit.
+
 <!-- Add each further prompt below, in order. -->
