@@ -41,4 +41,7 @@ Tool: Claude Code (desktop app), model Claude Opus 5.5.
 11. **Prompt:** "can you do this demo video for me?" / "can we add voice over in video" / "Closed, go ahead"
     **Result:** Scripted a demo recording with Playwright driving the installed Edge browser (on-screen captions, model waits cut out), narrated with the built-in Windows text-to-speech voice and mixed with ffmpeg into `demo/demo.mp4` (2:48). README updated with the demo and measured accuracy.
 
+12. **Prompt:** "do one more thing make one screen for end user so where real user come upload his bill get information and ask questions"
+    **Result:** Added `customer_app.py`, a single-page customer screen (upload or camera photo, amount due and due date, late-payment difference, usage vs average, where the money goes with English/Urdu explanations, usage chart in month order, suggested-question pills and chat), checked on desktop and phone widths with automated screenshots; hid Streamlit's developer menu.
+
 <!-- Add each further prompt below, in order. -->

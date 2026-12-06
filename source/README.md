@@ -47,6 +47,18 @@ Put the challenge data in `../data` (see `../data/README.md`): bills in `data/te
 
 ## Run the app
 
+There are two screens, both using the same code:
+
+### Customer screen (for bill payers)
+
+```powershell
+streamlit run customer_app.py --server.port 8502
+```
+
+Opens at http://localhost:8502. A simple single page for real users, laid out for phones too: upload or photograph a bill, see the amount to pay and the due date (and the extra if paid late), units used against your monthly average, where the money goes (every charge and tax explained in English or Urdu), the usage history, and a chat box with suggested questions. No file paths, JSON or developer tools.
+
+### Full app (decoding, comparing and generating the challenge CSVs)
+
 ```powershell
 streamlit run app.py
 ```
