@@ -71,7 +71,7 @@ The app opens at http://localhost:8501.
 
 ## Demo
 
-`../demo/demo.mp4` (2 min 20 s, narrated, captioned): first the customer screen (uploading a bill, amount to pay and due date, late-payment cost, usage against the average, every charge and tax explained in English and Urdu, the tax share and usage history, and a question answered), then the full app (the Level 1 JSON, comparing two bills, and generating both CSVs).
+`../demo/demo.mp4` (2 min 36 s, narrated, captioned): a short animated intro, then the customer screen (uploading a bill, amount to pay and due date, late-payment cost, usage against the average, every charge and tax explained in English and Urdu, the tax share and usage history, and a question answered), then the full app (the Level 1 JSON, comparing two bills, and generating both CSVs), and an animated outro. The intro and outro are also in `../demo/intro.mp4` and `../demo/outro.mp4`.
 
 ## Results
 
@@ -150,7 +150,7 @@ image ─► preprocess ─► Claude (vision, JSON schema) ─► normalize ─
 |---|---|
 | LLM in the solution | Default: Anthropic Claude Opus 5.5 (`claude-opus-5-5`) through the Anthropic Messages API (`anthropic` Python SDK): image input, structured JSON output, tool use (calculator), prompt caching, and server-side refusal fallback (`server-side-fallback-2026-07-01` beta). Model is configurable with `MODEL_NAME`. Optional for testing: free vision models on OpenRouter (default `nvidia/nemotron-3.5-super-vl:free`) through its OpenAI-compatible Chat Completions API, selected with `MODEL_PROVIDER=openrouter`; or Qwen3-VL 8B (`qwen3-vl:8b-instruct`) served locally by Ollama, selected with `MODEL_PROVIDER=ollama`. |
 | OCR libraries | none |
-| Other AI / cloud services | none (no invoice or receipt extraction services) |
+| Other AI / cloud services | None in the solution (no invoice or receipt extraction services). For the demo video only: ElevenLabs text-to-speech for the voice-over. |
 | AI coding tools used to write the code | Claude Code (desktop app) with Claude Opus 5.5. Prompts are in `../trajectory/`. |
 
 ## Key design decisions

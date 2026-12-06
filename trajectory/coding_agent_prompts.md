@@ -53,4 +53,7 @@ Tool: Claude Code (desktop app), model Claude Opus 5.5.
 15. **Prompt:** "now make complete video along with end user screen with voice"
     **Result:** Wrote a tighter 12-line narration covering both screens, generated it with Windows text-to-speech, recorded one continuous Playwright walkthrough (customer screen on port 8502, then the full app on 8501) with captions, cut the one model wait, and mixed the voice in with ffmpeg: `demo/demo.mp4`, 2:20. Checked frames and audio levels across the whole video.
 
+16. **Prompt:** (shared an ElevenLabs-voiced version of the demo) "i have updated video voice hover now i want to use claude motion and create starting and ending animation which i can add this video" / "join and then we will commit"
+    **Result:** A motion-director subagent built a 5.6 s intro and a 6.4 s outro in the app's style (HTML/CSS animation rendered frame by frame with Playwright, encoded with ffmpeg to match the video: 1440x1080, 30 fps, silent stereo AAC). Checked their frames and stream specs, joined intro + the ElevenLabs video + outro into `demo/demo.mp4` (2:36) and checked the joins and voice levels. README AI-usage table now discloses ElevenLabs for the demo voice-over.
+
 <!-- Add each further prompt below, in order. -->
