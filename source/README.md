@@ -71,7 +71,7 @@ The app opens at http://localhost:8501.
 
 ## Demo
 
-`../demo/demo.mp4` (2 min 32 s, narrated, captioned): a short animated intro, then the customer screen (uploading a bill, amount to pay and due date, late-payment cost, usage against the average, every charge and tax explained in English and Urdu, the tax share and usage history, and a question answered), then the full app (the Level 1 JSON, comparing two bills, and generating both CSVs), and an animated outro. The intro and outro are also in `../demo/intro.mp4` and `../demo/outro.mp4`.
+`../demo/demo.mp4` (2 min 32 s, narrated, captioned): a short animated intro, then the customer screen (uploading a bill, amount to pay and due date, late-payment cost, usage against the average, every charge and tax explained in English and Urdu, the tax share and usage history, and a question answered), then the full app (the Level 1 JSON, comparing two bills, and generating both CSVs), and an animated outro.
 
 ## Results
 
