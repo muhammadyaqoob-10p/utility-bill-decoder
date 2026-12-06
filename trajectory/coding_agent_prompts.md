@@ -44,4 +44,13 @@ Tool: Claude Code (desktop app), model Claude Opus 5.5.
 12. **Prompt:** "do one more thing make one screen for end user so where real user come upload his bill get information and ask questions"
     **Result:** Added `customer_app.py`, a single-page customer screen (upload or camera photo, amount due and due date, late-payment difference, usage vs average, where the money goes with English/Urdu explanations, usage chart in month order, suggested-question pills and chat), checked on desktop and phone widths with automated screenshots; hid Streamlit's developer menu.
 
+13. **Prompt:** "now use designer agent to make its UI human design"
+    **Result:** Delegated a visual redesign of `customer_app.py` to a UI-designer subagent (warm cream and deep-green palette, serif headings, step cues, photo tips before upload, receipt-style amount card with due-date pill and late-payment note, metric tiles, charges-vs-taxes split bar); all data logic unchanged. Reviewed its desktop and phone screenshots, removed heading anchor icons, and re-tested a question end to end.
+
+14. **Prompt:** (shared a reference dashboard image) "make UI like tis" / earlier redesign kept uncommitted ("Not now")
+    **Result:** Sent the reference to the UI-designer subagent, which restyled `customer_app.py` in that style: sky-blue gradient, frosted rounded cards, one blue accent, sidebar with step navigation and language toggle, KPI cards (your bill, amount to pay with late-payment difference, units used with trend and sparkline), a list-style table of charges and taxes with type pills, money-split and usage cards, and a question card. Reviewed desktop (1280/900) and phone (390) screenshots and re-tested a question.
+
+15. **Prompt:** "now make complete video along with end user screen with voice"
+    **Result:** Wrote a tighter 12-line narration covering both screens, generated it with Windows text-to-speech, recorded one continuous Playwright walkthrough (customer screen on port 8502, then the full app on 8501) with captions, cut the one model wait, and mixed the voice in with ffmpeg: `demo/demo.mp4`, 2:20. Checked frames and audio levels across the whole video.
+
 <!-- Add each further prompt below, in order. -->

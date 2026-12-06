@@ -71,7 +71,7 @@ The app opens at http://localhost:8501.
 
 ## Demo
 
-`../demo/demo.mp4` (2 min 48 s, narrated): decoding a bill, line explanations in English and Urdu, the usage history, the Level 1 JSON, a Level 2 question, comparing two bills, and generating both CSVs.
+`../demo/demo.mp4` (2 min 20 s, narrated, captioned): first the customer screen (uploading a bill, amount to pay and due date, late-payment cost, usage against the average, every charge and tax explained in English and Urdu, the tax share and usage history, and a question answered), then the full app (the Level 1 JSON, comparing two bills, and generating both CSVs).
 
 ## Results
 

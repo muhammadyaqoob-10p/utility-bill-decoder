@@ -3,4 +3,9 @@
 toolbarMode = "minimal"
 
 [theme]
-primaryColor = "#0f766e"
+base = "light"
+primaryColor = "#1677FF"
+backgroundColor = "#E8F3FF"
+secondaryBackgroundColor = "#D6E9FB"
+textColor = "#14233A"
+font = "sans-serif"
