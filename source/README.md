@@ -57,6 +57,18 @@ The app opens at http://localhost:8501.
 - **Compare two bills**: pick two bills from the data folder to see units, charges, taxes, payable amounts, cost per unit and tax share side by side, with the differences.
 - **Generate CSV results**: choose the bills and templates folders and press **Generate results** to write `level1.csv` and `level2.csv`, with download buttons.
 
+## Demo
+
+`../demo/demo.mp4` (2 min 48 s, narrated): decoding a bill, line explanations in English and Urdu, the usage history, the Level 1 JSON, a Level 2 question, comparing two bills, and generating both CSVs.
+
+## Results
+
+The submitted `output/` CSVs were generated with the free OpenRouter model `nvidia/nemotron-3.5-super-vl:free` (no Anthropic key was available in time).
+
+- Level 1, test bills: every field of all 10 bills compared by hand with the bill images: 178 of 180 fields correct (98.9%). The two misses are one misread digit on KESC_0003 (electricity duty 299.93 vs printed 299.83, and the tax total with it); the exact charges + taxes = current bill check flags this bill.
+- Level 1, training bills: `eval_extraction.py` against the hand-read gold files: 66 of 69 checked fields correct (95.7%).
+- Level 2: 120 answers, none empty; answers were spot-checked by recomputing their figures from the bills.
+
 ## Generate the CSV files (command line)
 
 ```powershell

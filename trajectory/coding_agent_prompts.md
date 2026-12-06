@@ -33,4 +33,12 @@ Tool: Claude Code (desktop app), model Claude Opus 5.5.
 9. **Prompt:** "training of agents is completed or not?" / "check accuracy on all bills and tell me on code level is it ready for submission?" / "did you check accuracy for all bills?" / "let me inform when all done"
    **Result:** Explained that nothing is trained (prompted vision model + code; training bills are for evaluation). Compared every extracted test bill with its image by hand (94.4% of fields right before fixes); added layout repair rules (subtotal line, LESCO/IESCO net charges and arrears, KE whole-rupee payables), an exact charges + taxes = current bill check and a missing-history check that trigger a re-read; rebuilt level1.csv from cache (98.8% of fields right on the 9 bills read). Kept bill images out of git. The free OpenRouter quota (50/day) ran out before LESCO_0008 and some answers.
 
+## 2026-12-06 (Sunday)
+
+10. **Prompt:** "what is remaing ?" / "okay start step by step so we will submit it before time" / "olny video task is remainig any other thing?"
+    **Result:** Final batch run after the daily quota reset: all 10 test bills read, 120 answers, outputs validated; LESCO_0008 checked against its image (18/18). Training-bill eval: 95.7%.
+
+11. **Prompt:** "can you do this demo video for me?" / "can we add voice over in video" / "Closed, go ahead"
+    **Result:** Scripted a demo recording with Playwright driving the installed Edge browser (on-screen captions, model waits cut out), narrated with the built-in Windows text-to-speech voice and mixed with ffmpeg into `demo/demo.mp4` (2:48). README updated with the demo and measured accuracy.
+
 <!-- Add each further prompt below, in order. -->
